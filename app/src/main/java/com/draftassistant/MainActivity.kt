@@ -158,7 +158,8 @@ class MainActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == REQUEST_OVERLAY && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            if (Settings.canDrawOverlays(this) && prefs.getBoolean("auto_start", false)) startOverlay()
+            // Start the panel after permission, even when AUTO START is off.
+            if (Settings.canDrawOverlays(this)) startOverlay()
             updateOverlayStatus()
         }
     }
