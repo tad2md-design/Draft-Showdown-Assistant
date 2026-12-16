@@ -1,6 +1,7 @@
 package com.draftassistant
 
 import android.app.Activity
+import android.media.projection.MediaProjectionManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
@@ -80,6 +81,11 @@ class MainActivity : Activity() {
                 startOverlay()
             }
         })
+        overlayCard.addView(space(8))
+        overlayCard.addView(actionButton("ZAPNOUT ROZPOZNÁVÁNÍ HRY") {
+            val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+            startActivityForResult(manager.createScreenCaptureIntent(), REQUEST_CAPTURE)
+        })
         root.addView(overlayCard)
         root.addView(space(10))
 
@@ -158,9 +164,20 @@ class MainActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == REQUEST_OVERLAY && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            // Start the panel after permission, even when AUTO START is off.
             if (Settings.canDrawOverlays(this)) startOverlay()
             updateOverlayStatus()
+        } else if (requestCode == REQUEST_CAPTURE) {
+            if (resultCode == Activity.RESULT_OK && data != null) {
+                val capture = Intent(this, ScreenCaptureService::class.java).apply {
+                    putExtra(ScreenCaptureService.EXTRA_RESULT_CODE, resultCode)
+                    putExtra(ScreenCaptureService.EXTRA_RESULT_DATA, data)
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(capture)
+                else startService(capture)
+                statusText.text = "Rozpoznávání obrazovky je spuštěné."
+            } else {
+                statusText.text = "Sdílení obrazovky nebylo povoleno."
+            }
         }
     }
 
@@ -222,9 +239,9 @@ class MainActivity : Activity() {
                             (Color.blue(baseColor) + 28).coerceAtMost(255)
                         ),
                         Color.rgb(
-                            (baseColor.red() * 0.62).toInt(),
-                            (baseColor.green() * 0.62).toInt(),
-                            (baseColor.blue() * 0.62).toInt()
+                            (Color.red(baseColor) * 0.62).toInt(),
+                            (Color.green(baseColor) * 0.62).toInt(),
+                            (Color.blue(baseColor) * 0.62).toInt()
                         )
                     )
                 ).apply {
@@ -326,5 +343,6 @@ class MainActivity : Activity() {
 
     companion object {
         private const val REQUEST_OVERLAY = 2301
+        private const val REQUEST_CAPTURE = 2302
     }
 }
