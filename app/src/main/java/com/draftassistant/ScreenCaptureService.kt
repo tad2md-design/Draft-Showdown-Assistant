@@ -92,18 +92,17 @@ class ScreenCaptureService : Service() {
     }
 
     private fun processImage(image: Image) {
-        var cropped: Bitmap? = null
         try {
             val plane = image.planes[0]
             val buffer = plane.buffer
             val paddedWidth = plane.rowStride / plane.pixelStride
             val padded = Bitmap.createBitmap(paddedWidth, image.height, Bitmap.Config.ARGB_8888)
             padded.copyPixelsFromBuffer(buffer)
-            cropped = Bitmap.createBitmap(padded, 0, 0, image.width, image.height)
+            val croppedBitmap = Bitmap.createBitmap(padded, 0, 0, image.width, image.height)
             padded.recycle()
             image.close()
 
-            recognizer.process(InputImage.fromBitmap(cropped, 0))
+            recognizer.process(InputImage.fromBitmap(croppedBitmap, 0))
                 .addOnSuccessListener { result ->
                     val found = UnitRoster.all.filter { unit ->
                         Regex("(?i)(?<![A-Za-z])" + Regex.escape(unit) + "(?![A-Za-z])")
@@ -116,12 +115,11 @@ class ScreenCaptureService : Service() {
                     sendBroadcast(Intent(ACTION_SCAN_UPDATE).setPackage(packageName))
                 }
                 .addOnCompleteListener {
-                    cropped?.recycle()
+                    croppedBitmap.recycle()
                     processing.set(false)
                 }
         } catch (_: Exception) {
             try { image.close() } catch (_: Exception) { }
-            cropped?.recycle()
             processing.set(false)
         }
     }
