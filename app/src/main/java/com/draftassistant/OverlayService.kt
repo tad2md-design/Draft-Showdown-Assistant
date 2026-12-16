@@ -48,8 +48,12 @@ class OverlayService : Service() {
         createNotificationChannel()
         startForeground(NOTIFICATION_ID, makeNotification())
         val filter = IntentFilter(ScreenCaptureService.ACTION_SCAN_UPDATE)
-        if (Build.VERSION.SDK_INT >= 33) registerReceiver(scanReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
-        else @Suppress("DEPRECATION") registerReceiver(scanReceiver, filter)
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(scanReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("DEPRECATION")
+            registerReceiver(scanReceiver, filter)
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
