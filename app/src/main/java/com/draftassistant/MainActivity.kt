@@ -114,35 +114,13 @@ class MainActivity : Activity() {
 
         val unitsCard = makeCard()
         unitsCard.addView(label("MOJE JEDNOTKY", 12, muted, true))
-        unitsCard.addView(label("Seznam jednotek", 20, white, true).apply {
-            setPadding(0, dp(8), 0, dp(12))
+        unitsCard.addView(label("Všechny jednotky", 20, white, true).apply {
+            setPadding(0, dp(8), 0, dp(5))
         })
-        nameInput = EditText(this).apply {
-            hint = "Název vlastněné jednotky"
-            setHintTextColor(Color.rgb(118, 130, 157))
-            setTextColor(white)
-            textSize = 14f
-            isSingleLine = true
-            setPadding(dp(14), 0, dp(14), 0)
-            background = rounded(Color.rgb(12, 18, 34), 12, Color.rgb(48, 59, 88))
-        }
-        unitsCard.addView(nameInput, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, dp(50)
-        ))
-        unitsCard.addView(space(10))
-        unitsCard.addView(actionButton("＋  PŘIDAT JEDNOTKU") {
-            val name = nameInput.text.toString().trim()
-            if (name.isNotEmpty()) {
-                val current = readUnits().toMutableList()
-                if (current.none { it.equals(name, ignoreCase = true) }) current.add(name)
-                saveUnits(current)
-                nameInput.setText("")
-                (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager)
-                    .hideSoftInputFromWindow(nameInput.windowToken, 0)
-                renderUnits()
-            }
-        })
-        unitsCard.addView(space(14))
+        unitsCard.addView(label(
+            "Zaškrtni OWNED u jednotek, které máš odemčené. Nezaškrtnuté jednotky se v plovoucím výběru nezobrazí.",
+            12, muted, false
+        ).apply { setPadding(0, 0, 0, dp(12)) })
         unitsContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         unitsCard.addView(unitsContainer)
         root.addView(unitsCard)
@@ -199,43 +177,44 @@ class MainActivity : Activity() {
     }
 
     private fun readUnits(): List<String> =
-        prefs.getString("units", "").orEmpty().split("\n").map { it.trim() }.filter { it.isNotEmpty() }
+        prefs.getString("owned_units", prefs.getString("units", "")).orEmpty()
+            .split("\\n").map { it.trim() }.filter { it.isNotEmpty() }
 
     private fun saveUnits(units: List<String>) {
-        prefs.edit().putString("units", units.joinToString("\n")).apply()
+        prefs.edit().putString("owned_units", units.joinToString("\\n")).apply()
     }
 
     private fun renderUnits() {
         if (!::unitsContainer.isInitialized) return
         unitsContainer.removeAllViews()
-        val units = readUnits()
-        if (units.isEmpty()) {
-            unitsContainer.addView(label("Zatím tu nemáš žádné jednotky.", 13, muted, false))
-            return
-        }
-        units.forEach { unit ->
+        val owned = readUnits().toMutableSet()
+        UnitRoster.all.forEach { unit ->
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(12), dp(8), dp(8), dp(8))
+                setPadding(dp(12), dp(7), dp(12), dp(7))
                 background = rounded(Color.rgb(14, 21, 39), 10, Color.rgb(42, 52, 78))
-            }
-            row.addView(label(unit, 14, white, true), LinearLayout.LayoutParams(0, dp(38), 1f))
-            val remove = TextView(this).apply {
-                text = "ODEBRAT"
-                textSize = 10f
-                setTextColor(Color.rgb(255, 139, 151))
-                gravity = Gravity.CENTER
-                setPadding(dp(10), dp(8), dp(10), dp(8))
                 setOnClickListener {
-                    saveUnits(readUnits().filterNot { it == unit })
+                    if (owned.contains(unit)) owned.remove(unit) else owned.add(unit)
+                    saveUnits(UnitRoster.all.filter { owned.contains(it) })
                     renderUnits()
                 }
             }
-            row.addView(remove)
+            row.addView(label(unit, 14, white, true),
+                LinearLayout.LayoutParams(0, dp(38), 1f))
+            val state = label(if (owned.contains(unit)) "✓ OWNED" else "＋ OWN",
+                11, if (owned.contains(unit)) Color.rgb(105, 230, 160) else muted, true).apply {
+                gravity = Gravity.CENTER
+                setPadding(dp(8), dp(7), dp(8), dp(7))
+            }
+            row.addView(state)
             unitsContainer.addView(row)
-            unitsContainer.addView(space(7))
+            unitsContainer.addView(space(6))
         }
+        unitsContainer.addView(label(
+            "Vlastníš ${owned.size} / ${UnitRoster.all.size} jednotek",
+            12, muted, true
+        ).apply { setPadding(0, dp(8), 0, 0) })
     }
 
     private fun makeCard() = LinearLayout(this).apply {
