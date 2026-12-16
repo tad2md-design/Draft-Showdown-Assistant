@@ -205,7 +205,7 @@ class OverlayService : Service() {
         header.addView(smallControl("×", Color.rgb(255, 135, 150)) { stopSelf() })
         root.addView(header)
 
-        val units = prefs.getString("units", "").orEmpty()
+        val units = prefs.getString("owned_units", prefs.getString("units", "")).orEmpty()
             .split("\n").map { it.trim() }.filter { it.isNotEmpty() }
         if (units.isEmpty()) {
             root.addView(text("Nejdřív přidej jednotky v hlavní aplikaci.", 12, muted, false))
