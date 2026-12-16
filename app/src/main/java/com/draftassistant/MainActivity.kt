@@ -86,6 +86,11 @@ class MainActivity : Activity() {
             val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
             startActivityForResult(manager.createScreenCaptureIntent(), REQUEST_CAPTURE)
         })
+        overlayCard.addView(space(5))
+        overlayCard.addView(actionButton("VYPNOUT ROZPOZNÁVÁNÍ") {
+            stopService(Intent(this, ScreenCaptureService::class.java))
+            statusText.text = "Rozpoznávání obrazovky je vypnuté."
+        })
         root.addView(overlayCard)
         root.addView(space(10))
 
