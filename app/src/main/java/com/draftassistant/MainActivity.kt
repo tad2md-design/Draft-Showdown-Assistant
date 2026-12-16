@@ -178,10 +178,10 @@ class MainActivity : Activity() {
 
     private fun readUnits(): List<String> =
         prefs.getString("owned_units", prefs.getString("units", "")).orEmpty()
-            .split("\\n").map { it.trim() }.filter { it.isNotEmpty() }
+            .split("\n").map { it.trim() }.filter { it.isNotEmpty() }
 
     private fun saveUnits(units: List<String>) {
-        prefs.edit().putString("owned_units", units.joinToString("\\n")).apply()
+        prefs.edit().putString("owned_units", units.joinToString("\n")).apply()
     }
 
     private fun renderUnits() {
