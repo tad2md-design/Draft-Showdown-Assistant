@@ -167,15 +167,18 @@ class OverlayService : Service() {
         root.addView(text("Nastav si jednotky v aplikaci Draft Assistant.", 10, muted, false))
 
         panel = root
+        val screenWidth = resources.displayMetrics.widthPixels
+        val screenHeight = resources.displayMetrics.heightPixels
         val params = WindowManager.LayoutParams(
-            dp(310), WindowManager.LayoutParams.WRAP_CONTENT,
+            (screenWidth - dp(28)).coerceAtLeast(dp(250)),
+            (screenHeight / 3).coerceAtLeast(dp(190)),
             overlayType(),
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply {
-            gravity = Gravity.TOP or Gravity.END
-            x = dp(12)
-            y = dp(120)
+            gravity = Gravity.CENTER
+            x = 0
+            y = 0
         }
         try {
             windowManager.addView(root, params)
