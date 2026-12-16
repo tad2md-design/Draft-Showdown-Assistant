@@ -18,6 +18,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 
 class OverlayService : Service() {
@@ -207,8 +208,22 @@ class OverlayService : Service() {
 
         val units = prefs.getString("owned_units", prefs.getString("units", "")).orEmpty()
             .split("\n").map { it.trim() }.filter { it.isNotEmpty() }
+
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+            )
+        }
+        val list = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        scroll.addView(list)
+        root.addView(scroll)
+
         if (units.isEmpty()) {
-            root.addView(text("Nejdřív přidej jednotky v hlavní aplikaci.", 12, muted, false))
+            list.addView(text("Nejdřív přidej jednotky v hlavní aplikaci.", 12, muted, false))
         } else {
             units.forEach { unit ->
                 val item = TextView(this).apply {
@@ -226,7 +241,7 @@ class OverlayService : Service() {
                         showPanel()
                     }
                 }
-                root.addView(item, LinearLayout.LayoutParams(
+                list.addView(item, LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, dp(40)
                 ).apply { topMargin = dp(6) })
             }
