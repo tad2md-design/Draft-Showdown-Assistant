@@ -1,6 +1,8 @@
 package com.draftassistant
 
 import android.app.Notification
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
@@ -26,6 +28,12 @@ class OverlayService : Service() {
     private var bubble: TextView? = null
     private var panel: LinearLayout? = null
     private var selecting: String? = null
+    private var scanStatus: TextView? = null
+    private val scanReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            scanStatus?.text = buildScanStatus()
+        }
+    }
 
     private val prefs by lazy { getSharedPreferences("draft_assistant", Context.MODE_PRIVATE) }
     private val bg = Color.rgb(13, 18, 34)
@@ -39,6 +47,9 @@ class OverlayService : Service() {
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         createNotificationChannel()
         startForeground(NOTIFICATION_ID, makeNotification())
+        val filter = IntentFilter(ScreenCaptureService.ACTION_SCAN_UPDATE)
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(scanReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        else @Suppress("DEPRECATION") registerReceiver(scanReceiver, filter)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -53,6 +64,7 @@ class OverlayService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        try { unregisterReceiver(scanReceiver) } catch (_: Exception) { }
         removePanel()
         removeBubble()
         super.onDestroy()
@@ -166,6 +178,10 @@ class OverlayService : Service() {
         })
         root.addView(space(8))
         root.addView(text("Nastav si jednotky v aplikaci Draft Assistant.", 10, muted, false))
+        scanStatus = text(buildScanStatus(), 11, Color.rgb(190, 220, 255), true).apply {
+            setPadding(0, dp(8), 0, 0)
+        }
+        root.addView(scanStatus)
 
         panel = root
         val screenWidth = resources.displayMetrics.widthPixels
@@ -246,6 +262,23 @@ class OverlayService : Service() {
                 ).apply { topMargin = dp(6) })
             }
         }
+    }
+
+
+    private fun buildScanStatus(): String {
+        val found = prefs.getString("detected_units", "").orEmpty()
+            .split("\\n").map { it.trim() }.filter { it.isNotEmpty() }
+        if (found.isEmpty()) return "ROZPOZNÁNÍ: Zatím nebyly nalezeny žádné názvy jednotek."
+        val owned = prefs.getString("owned_units", prefs.getString("units", "")).orEmpty()
+            .split("\\n").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        val availableOwned = found.filter { owned.contains(it) }
+        val main = prefs.getString("main_pick", "").orEmpty()
+        val left = prefs.getString("left_pick", "").orEmpty()
+        val mainState = if (main.isBlank()) "nenastaven" else if (found.contains(main)) "je v nabídce" else "není vidět"
+        val leftState = if (left.isBlank()) "nenastaven" else if (found.contains(left)) "je v nabídce" else "není vidět"
+        return "NA OBRAZOVCE: ${found.joinToString(", ")}\\n" +
+            "TVÉ DOSTUPNÉ: ${availableOwned.joinToString(", ").ifBlank { "žádné rozpoznané" }}\\n" +
+            "MAIN PICK: ${mainState} · LEFT PICK: ${leftState}"
     }
 
     private fun pickButton(title: String, value: String, action: () -> Unit) =
