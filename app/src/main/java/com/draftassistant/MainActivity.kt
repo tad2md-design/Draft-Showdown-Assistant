@@ -189,29 +189,89 @@ class MainActivity : Activity() {
         if (!::unitsContainer.isInitialized) return
         unitsContainer.removeAllViews()
         val owned = readUnits().toMutableSet()
-        UnitRoster.all.forEach { unit ->
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(12), dp(7), dp(12), dp(7))
-                background = rounded(Color.rgb(14, 21, 39), 10, Color.rgb(42, 52, 78))
+
+        // Two-column collection grid inspired by the actual Draft Showdown unit cards.
+        var row: LinearLayout? = null
+        UnitRoster.all.forEachIndexed { index, unit ->
+            if (index % 2 == 0) {
+                row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.TOP
+                }
+                unitsContainer.addView(row)
+            }
+
+            val isOwned = owned.contains(unit)
+            val palette = listOf(
+                Color.rgb(91, 157, 238),
+                Color.rgb(190, 94, 204),
+                Color.rgb(235, 174, 103),
+                Color.rgb(75, 166, 154)
+            )
+            val baseColor = palette[index % palette.size]
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(dp(8), dp(10), dp(8), dp(9))
+                background = GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    intArrayOf(
+                        Color.rgb(
+                            (baseColor.red() + 28).coerceAtMost(255),
+                            (baseColor.green() + 28).coerceAtMost(255),
+                            (baseColor.blue() + 28).coerceAtMost(255)
+                        ),
+                        Color.rgb(
+                            (baseColor.red() * 0.62).toInt(),
+                            (baseColor.green() * 0.62).toInt(),
+                            (baseColor.blue() * 0.62).toInt()
+                        )
+                    )
+                ).apply {
+                    cornerRadius = dp(15).toFloat()
+                    setStroke(dp(if (isOwned) 2 else 1),
+                        if (isOwned) Color.rgb(105, 235, 155) else Color.rgb(76, 86, 124))
+                }
+                isClickable = true
+                isFocusable = true
+                elevation = dp(2).toFloat()
                 setOnClickListener {
                     if (owned.contains(unit)) owned.remove(unit) else owned.add(unit)
                     saveUnits(UnitRoster.all.filter { owned.contains(it) })
                     renderUnits()
                 }
             }
-            row.addView(label(unit, 14, white, true),
-                LinearLayout.LayoutParams(0, dp(38), 1f))
-            val state = label(if (owned.contains(unit)) "✓ OWNED" else "＋ OWN",
-                11, if (owned.contains(unit)) Color.rgb(105, 230, 160) else muted, true).apply {
+
+            val emblem = TextView(this).apply {
+                text = unit.take(2).uppercase()
+                textSize = 21f
+                setTextColor(Color.WHITE)
+                typeface = Typeface.DEFAULT_BOLD
                 gravity = Gravity.CENTER
-                setPadding(dp(8), dp(7), dp(8), dp(7))
+                background = rounded(Color.argb(65, 255, 255, 255), 28,
+                    Color.argb(110, 255, 255, 255))
+                layoutParams = LinearLayout.LayoutParams(dp(54), dp(54))
             }
-            row.addView(state)
-            unitsContainer.addView(row)
-            unitsContainer.addView(space(6))
+            card.addView(emblem)
+            card.addView(label(unit, 14, white, true).apply {
+                gravity = Gravity.CENTER
+                maxLines = 1
+                setPadding(0, dp(7), 0, dp(5))
+            })
+            card.addView(label(if (isOwned) "✓ OWNED" else "＋ ADD", 10,
+                if (isOwned) Color.rgb(210, 255, 224) else Color.WHITE, true).apply {
+                gravity = Gravity.CENTER
+                setPadding(dp(8), dp(5), dp(8), dp(5))
+                background = rounded(
+                    if (isOwned) Color.rgb(35, 115, 76) else Color.argb(65, 20, 25, 45),
+                    12, Color.argb(100, 255, 255, 255)
+                )
+            })
+            row?.addView(card, LinearLayout.LayoutParams(0, dp(126), 1f).apply {
+                setMargins(dp(3), dp(3), dp(3), dp(7))
+            })
         }
+
         unitsContainer.addView(label(
             "Vlastníš ${owned.size} / ${UnitRoster.all.size} jednotek",
             12, muted, true
