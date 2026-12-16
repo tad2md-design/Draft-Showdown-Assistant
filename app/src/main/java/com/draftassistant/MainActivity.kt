@@ -18,6 +18,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.Switch
 import android.widget.TextView
 
 class MainActivity : Activity() {
@@ -25,6 +26,7 @@ class MainActivity : Activity() {
     private lateinit var unitsContainer: LinearLayout
     private lateinit var statusText: TextView
     private lateinit var nameInput: EditText
+    private lateinit var autoStartSwitch: Switch
 
     private val bg = Color.rgb(10, 14, 28)
     private val cardColor = Color.rgb(20, 27, 47)
@@ -79,6 +81,35 @@ class MainActivity : Activity() {
             }
         })
         root.addView(overlayCard)
+        root.addView(space(10))
+
+        autoStartSwitch = Switch(this).apply {
+            text = "AUTO START"
+            textSize = 14f
+            setTextColor(white)
+            isChecked = prefs.getBoolean("auto_start", false)
+            setOnCheckedChangeListener { _, enabled ->
+                prefs.edit().putBoolean("auto_start", enabled).apply()
+                if (enabled) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this@MainActivity)) {
+                        startActivityForResult(
+                            Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")),
+                            REQUEST_OVERLAY
+                        )
+                    } else {
+                        startOverlay()
+                    }
+                } else {
+                    stopService(Intent(this@MainActivity, OverlayService::class.java))
+                    statusText.text = "Automatické spuštění je vypnuté."
+                }
+            }
+        }
+        overlayCard.addView(autoStartSwitch)
+        overlayCard.addView(label(
+            "ON = plovoucí kolečko se spustí při otevření aplikace. OFF = nespustí se automaticky.",
+            11, muted, false
+        ).apply { setPadding(0, dp(5), 0, 0) })
         root.addView(space(16))
 
         val unitsCard = makeCard()
@@ -134,6 +165,10 @@ class MainActivity : Activity() {
 
         renderUnits()
         updateOverlayStatus()
+        if (prefs.getBoolean("auto_start", false) &&
+            (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this))) {
+            startOverlay()
+        }
     }
 
     override fun onResume() {
@@ -145,7 +180,7 @@ class MainActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == REQUEST_OVERLAY && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            if (Settings.canDrawOverlays(this)) startOverlay()
+            if (Settings.canDrawOverlays(this) && prefs.getBoolean("auto_start", false)) startOverlay()
             updateOverlayStatus()
         }
     }
