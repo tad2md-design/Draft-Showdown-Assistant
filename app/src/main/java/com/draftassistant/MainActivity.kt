@@ -217,9 +217,9 @@ class MainActivity : Activity() {
                     GradientDrawable.Orientation.TOP_BOTTOM,
                     intArrayOf(
                         Color.rgb(
-                            (baseColor.red() + 28).coerceAtMost(255),
-                            (baseColor.green() + 28).coerceAtMost(255),
-                            (baseColor.blue() + 28).coerceAtMost(255)
+                            (Color.red(baseColor) + 28).coerceAtMost(255),
+                            (Color.green(baseColor) + 28).coerceAtMost(255),
+                            (Color.blue(baseColor) + 28).coerceAtMost(255)
                         ),
                         Color.rgb(
                             (baseColor.red() * 0.62).toInt(),
