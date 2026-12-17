@@ -271,9 +271,9 @@ class OverlayService : Service() {
 
     private fun buildScanStatus(): String {
         val found = prefs.getString("detected_units", "").orEmpty()
-            .split("\\n").map { it.trim() }.filter { it.isNotEmpty() }
+            .split("\n").map { it.trim() }.filter { it.isNotEmpty() }
         val cards = prefs.getString("detected_cards", "").orEmpty()
-            .split("\\n").map { it.trim() }.filter { it.isNotEmpty() }
+            .split("\n").map { it.trim() }.filter { it.isNotEmpty() }
         if (cards.isEmpty()) {
             return if (found.isEmpty()) {
                 "ROZPOZNÁNÍ: Zatím nebyly nalezeny žádné názvy jednotek."
@@ -287,7 +287,7 @@ class OverlayService : Service() {
         val recommendation = DraftPicker.recommend(cards, main, left)
         val recommendationText = recommendation?.let { "DOPORUČENÍ: $it" }
             ?: "DOPORUČENÍ: MAIN ani LEFT PICK jsem v kartách nenašel."
-        return recommendationText + "\\nKARTY: " + cards.joinToString(" · ")
+        return recommendationText + "\nKARTY: " + cards.joinToString(" · ")
     }
 
     private fun pickButton(title: String, value: String, action: () -> Unit) =
