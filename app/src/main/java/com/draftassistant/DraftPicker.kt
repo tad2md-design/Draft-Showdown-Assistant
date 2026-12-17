@@ -11,10 +11,6 @@ object DraftPicker {
         if (options.isEmpty()) return null
 
         fun matching(unit: String) = options.filter { it.unit.equals(unit, ignoreCase = true) }
-        fun upgradeFirst(unit: String): String? =
-            matching(unit).firstOrNull { it.isUpgrade }?.text
-                ?: matching(unit).firstOrNull()?.text
-
         if (mainPick.isNotBlank()) {
             matching(mainPick).firstOrNull { it.isUpgrade }?.let { return it.text }
             matching(mainPick).firstOrNull()?.let { return it.text }
