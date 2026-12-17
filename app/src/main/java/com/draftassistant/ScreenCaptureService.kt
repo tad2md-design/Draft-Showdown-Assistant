@@ -110,7 +110,7 @@ class ScreenCaptureService : Service() {
                     }
                     // Keep OCR text grouped by block/line to recognize draft card labels.
                     val cardTexts = result.textBlocks.flatMap { block ->
-                        listOf(block.text.replace("\n", " ")) + block.lines.map { it.text }
+                        block.lines.map { it.text }
                     }.map { it.replace(Regex("\\s+"), " ").trim() }
                         .filter { line ->
                             line.isNotBlank() && UnitRoster.all.any { unit ->
