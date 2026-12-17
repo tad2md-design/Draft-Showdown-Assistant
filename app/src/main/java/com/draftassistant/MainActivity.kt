@@ -28,6 +28,7 @@ class MainActivity : Activity() {
     private lateinit var statusText: TextView
     private lateinit var nameInput: EditText
     private lateinit var autoStartSwitch: Switch
+    private lateinit var autoPickSwitch: Switch
 
     private val bg = Color.rgb(10, 14, 28)
     private val cardColor = Color.rgb(20, 27, 47)
@@ -121,6 +122,39 @@ class MainActivity : Activity() {
             "ON = plovoucí kolečko se spustí při otevření aplikace. OFF = nespustí se automaticky.",
             11, muted, false
         ).apply { setPadding(0, dp(5), 0, 0) })
+
+        autoPickSwitch = Switch(this).apply {
+            text = "AUTO PICK — SAMOVÝBĚR KARET"
+            textSize = 14f
+            setTextColor(white)
+            isChecked = prefs.getBoolean("auto_pick_enabled", false)
+            setOnCheckedChangeListener { _, enabled ->
+                prefs.edit().putBoolean("auto_pick_enabled", enabled).apply()
+                if (enabled) {
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) {
+                        prefs.edit().putBoolean("auto_pick_enabled", false).apply()
+                        autoPickSwitch.isChecked = false
+                        statusText.text = "Automatický výběr potřebuje Android 7.0 nebo novější."
+                    } else if (!AutoPickAccessibilityService.isEnabled(this@MainActivity)) {
+                        statusText.text = "Povol Draft Assistant Auto Pick v Nastavení přístupnosti."
+                        openAccessibilitySettings()
+                    } else {
+                        statusText.text = "AUTO PICK je zapnutý. Nech plovoucí panel sbalený."
+                    }
+                } else {
+                    statusText.text = "Automatický výběr je vypnutý."
+                }
+            }
+        }
+        overlayCard.addView(space(10))
+        overlayCard.addView(autoPickSwitch)
+        overlayCard.addView(label(
+            "ON = aplikace sama klepne na doporučenou kartu. Vyžaduje povolení služby v Nastavení přístupnosti.",
+            11, muted, false
+        ).apply { setPadding(0, dp(5), 0, dp(5)) })
+        overlayCard.addView(actionButton("NASTAVENÍ PŘÍSTUPNOSTI") {
+            openAccessibilitySettings()
+        })
         root.addView(space(16))
 
         val unitsCard = makeCard()
@@ -142,12 +176,13 @@ class MainActivity : Activity() {
         info.addView(label(
             "1. Přidej názvy jednotek, které vlastníš.\n" +
             "2. V plovoucím panelu nastav Main Pick a Left Pick.\n" +
-            "3. Kolečko může zůstat viditelné i při otevřené hře.",
+            "3. Zapni AUTO PICK a povol službu v Nastavení přístupnosti.\n" +
+            "4. Zapni rozpoznávání hry a plovoucí panel sbal.",
             14, white, false
         ).apply { setPadding(0, dp(10), 0, 0) })
         info.addView(space(10))
         info.addView(label(
-            "Tato první verze je pomocný výběrový panel. Zatím neumí číst účet Google, načítat inventář hry ani sama potvrzovat výběr přímo ve hře.",
+            "AUTO PICK klepne na nalezenou kartu podle pořadí MAIN PICK → LEFT PICK. Před hraním ověř, že OCR správně rozpoznává karty; při nejasné nabídce aplikace raději nic nevybere.",
             12, muted, false
         ))
         root.addView(info)
@@ -194,9 +229,29 @@ class MainActivity : Activity() {
     }
 
     private fun updateOverlayStatus() {
-        val allowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this)
-        statusText.text = if (allowed) "✓ Povolení plovoucího okna je aktivní"
-        else "Je potřeba povolit zobrazování přes ostatní aplikace."
+        val overlayAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this)
+        val autoPickEnabled = prefs.getBoolean("auto_pick_enabled", false)
+        val accessibilityEnabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N &&
+            AutoPickAccessibilityService.isEnabled(this)
+
+        statusText.text = when {
+            !overlayAllowed -> "Je potřeba povolit zobrazování přes ostatní aplikace."
+            autoPickEnabled && Build.VERSION.SDK_INT < Build.VERSION_CODES.N ->
+                "AUTO PICK vyžaduje Android 7.0 nebo novější."
+            autoPickEnabled && !accessibilityEnabled ->
+                "AUTO PICK je zapnutý. Ještě povol službu v Nastavení přístupnosti."
+            autoPickEnabled ->
+                "✓ AUTO PICK připravený. Nech plovoucí panel sbalený."
+            else -> "✓ Povolení plovoucího okna je aktivní"
+        }
+    }
+
+    private fun openAccessibilitySettings() {
+        try {
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        } catch (_: Exception) {
+            statusText.text = "Nastavení přístupnosti se nepodařilo otevřít."
+        }
     }
 
     private fun readUnits(): List<String> =
