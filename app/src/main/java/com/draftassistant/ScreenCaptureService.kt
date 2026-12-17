@@ -36,6 +36,12 @@ class ScreenCaptureService : Service() {
     private val processing = AtomicBoolean(false)
     private var lastFrameAt = 0L
 
+    private data class CardTarget(val text: String, val x: Float, val y: Float)
+    private var candidateScreenKey: String? = null
+    private var candidateFrames = 0
+    private var lastTappedScreenKey: String? = null
+    private var emptyFrames = 0
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         startCaptureForeground()
         if (projection != null) return START_STICKY
@@ -105,24 +111,38 @@ class ScreenCaptureService : Service() {
             recognizer.process(InputImage.fromBitmap(croppedBitmap, 0))
                 .addOnSuccessListener { result ->
                     val found = UnitRoster.all.filter { unit ->
-                        Regex("(?i)(?<![A-Za-z])" + Regex.escape(unit) + "(?![A-Za-z])")
-                            .containsMatchIn(result.text)
+                        containsUnit(result.text, unit)
                     }
-                    // Keep OCR text grouped by block/line to recognize draft card labels.
-                    val cardTexts = result.textBlocks.flatMap { block ->
-                        block.lines.map { it.text }
-                    }.map { it.replace(Regex("\\s+"), " ").trim() }
-                        .filter { line ->
-                            line.isNotBlank() && UnitRoster.all.any { unit ->
-                                Regex("(?i)(?<![A-Za-z])" + Regex.escape(unit) + "(?![A-Za-z])")
-                                    .containsMatchIn(line)
-                            }
-                        }.distinct()
+
+                    // Use the complete OCR text block for recommendation (including
+                    // effects on a separate line), but tap the unit-name line itself.
+                    val cardTargets = result.textBlocks.mapNotNull { block ->
+                        val cardText = block.text.replace(Regex("\\s+"), " ").trim()
+                        if (cardText.isBlank() || UnitRoster.all.none { containsUnit(cardText, it) }) {
+                            return@mapNotNull null
+                        }
+
+                        val unitLine = block.lines.firstOrNull { line ->
+                            UnitRoster.all.any { containsUnit(line.text, it) }
+                        }
+                        val bounds = unitLine?.boundingBox ?: block.boundingBox
+                            ?: return@mapNotNull null
+
+                        CardTarget(
+                            cardText,
+                            bounds.centerX().toFloat(),
+                            bounds.centerY().toFloat()
+                        )
+                    }.distinctBy { it.text.lowercase() }
+
+                    val cardTexts = cardTargets.map { it.text }
                     getSharedPreferences("draft_assistant", Context.MODE_PRIVATE).edit()
                         .putString("detected_units", found.joinToString("\n"))
                         .putString("detected_cards", cardTexts.joinToString("\n"))
                         .putLong("detected_at", System.currentTimeMillis())
                         .apply()
+
+                    maybeAutoPick(cardTargets)
                     sendBroadcast(Intent(ACTION_SCAN_UPDATE).setPackage(packageName))
                 }
                 .addOnCompleteListener {
@@ -132,6 +152,73 @@ class ScreenCaptureService : Service() {
         } catch (_: Exception) {
             try { image.close() } catch (_: Exception) { }
             processing.set(false)
+        }
+    }
+
+    private fun containsUnit(text: String, unit: String): Boolean =
+        Regex("(?i)(?<![A-Za-z])" + Regex.escape(unit) + "(?![A-Za-z])")
+            .containsMatchIn(text)
+
+    private fun maybeAutoPick(targets: List<CardTarget>) {
+        val prefs = getSharedPreferences("draft_assistant", Context.MODE_PRIVATE)
+        val main = prefs.getString("main_pick", "").orEmpty()
+        val left = prefs.getString("left_pick", "").orEmpty()
+        val recommendation = DraftPicker.recommend(targets.map { it.text }, main, left)
+
+        if (recommendation == null || targets.isEmpty()) {
+            emptyFrames++
+            candidateScreenKey = null
+            candidateFrames = 0
+            if (emptyFrames >= 2) lastTappedScreenKey = null
+            if (prefs.getBoolean("auto_pick_enabled", false)) {
+                prefs.edit().putString("auto_pick_status", "Čekám na nabídku s MAIN nebo LEFT PICK.").apply()
+            }
+            return
+        }
+
+        emptyFrames = 0
+        val screenKey = targets.map { it.text.lowercase() }.sorted().joinToString("||")
+        if (screenKey == lastTappedScreenKey) return
+
+        if (screenKey != candidateScreenKey) {
+            candidateScreenKey = screenKey
+            candidateFrames = 1
+            if (prefs.getBoolean("auto_pick_enabled", false)) {
+                prefs.edit().putString("auto_pick_status", "Rozpoznávám nabídku…").apply()
+            }
+            return
+        }
+
+        candidateFrames++
+        if (candidateFrames < 2) return
+        if (!prefs.getBoolean("auto_pick_enabled", false)) return
+
+        if (prefs.getBoolean("panel_visible", false)) {
+            prefs.edit().putString("auto_pick_status", "Sbal plovoucí panel, aby nezakrýval karty.").apply()
+            return
+        }
+
+        if (!AutoPickAccessibilityService.isConnected()) {
+            prefs.edit().putString(
+                "auto_pick_status",
+                "Povol službu Draft Assistant Auto Pick v Nastavení přístupnosti."
+            ).apply()
+            return
+        }
+
+        val target = targets.firstOrNull {
+            it.text.equals(recommendation, ignoreCase = true)
+        }
+        if (target == null) {
+            prefs.edit().putString("auto_pick_status", "Kartu jsem rozpoznal, ale nemám její polohu.").apply()
+            return
+        }
+
+        if (AutoPickAccessibilityService.dispatchTap(target.x, target.y)) {
+            lastTappedScreenKey = screenKey
+            prefs.edit().putString("auto_pick_status", "Kliknutí odesláno: $recommendation").apply()
+        } else {
+            prefs.edit().putString("auto_pick_status", "Klepnutí se nepodařilo odeslat.").apply()
         }
     }
 
