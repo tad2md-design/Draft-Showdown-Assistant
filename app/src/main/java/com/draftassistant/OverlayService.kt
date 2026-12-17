@@ -272,17 +272,22 @@ class OverlayService : Service() {
     private fun buildScanStatus(): String {
         val found = prefs.getString("detected_units", "").orEmpty()
             .split("\\n").map { it.trim() }.filter { it.isNotEmpty() }
-        if (found.isEmpty()) return "ROZPOZNÁNÍ: Zatím nebyly nalezeny žádné názvy jednotek."
-        val owned = prefs.getString("owned_units", prefs.getString("units", "")).orEmpty()
-            .split("\\n").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
-        val availableOwned = found.filter { owned.contains(it) }
+        val cards = prefs.getString("detected_cards", "").orEmpty()
+            .split("\\n").map { it.trim() }.filter { it.isNotEmpty() }
+        if (cards.isEmpty()) {
+            return if (found.isEmpty()) {
+                "ROZPOZNÁNÍ: Zatím nebyly nalezeny žádné názvy jednotek."
+            } else {
+                "ROZPOZNÁNÍ: Jednotky vidím, ale text nabídkových karet zatím ne."
+            }
+        }
+
         val main = prefs.getString("main_pick", "").orEmpty()
         val left = prefs.getString("left_pick", "").orEmpty()
-        val mainState = if (main.isBlank()) "nenastaven" else if (found.contains(main)) "je v nabídce" else "není vidět"
-        val leftState = if (left.isBlank()) "nenastaven" else if (found.contains(left)) "je v nabídce" else "není vidět"
-        return "NA OBRAZOVCE: ${found.joinToString(", ")}\\n" +
-            "TVÉ DOSTUPNÉ: ${availableOwned.joinToString(", ").ifBlank { "žádné rozpoznané" }}\\n" +
-            "MAIN PICK: ${mainState} · LEFT PICK: ${leftState}"
+        val recommendation = DraftPicker.recommend(cards, main, left)
+        val recommendationText = recommendation?.let { "DOPORUČENÍ: $it" }
+            ?: "DOPORUČENÍ: MAIN ani LEFT PICK jsem v kartách nenašel."
+        return recommendationText + "\\nKARTY: " + cards.joinToString(" · ")
     }
 
     private fun pickButton(title: String, value: String, action: () -> Unit) =
