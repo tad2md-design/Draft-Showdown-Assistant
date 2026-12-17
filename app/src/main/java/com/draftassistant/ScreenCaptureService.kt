@@ -122,7 +122,7 @@ class ScreenCaptureService : Service() {
                         .putString("detected_units", found.joinToString("\n"))
                         .putString("detected_cards", cardTexts.joinToString("\n"))
                         .putLong("detected_at", System.currentTimeMillis())
-                        .apply()                .apply()
+                        .apply()
                     sendBroadcast(Intent(ACTION_SCAN_UPDATE).setPackage(packageName))
                 }
                 .addOnCompleteListener {
