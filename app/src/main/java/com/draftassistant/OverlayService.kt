@@ -44,6 +44,7 @@ class OverlayService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        prefs.edit().putBoolean("panel_visible", false).apply()
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         createNotificationChannel()
         startForeground(NOTIFICATION_ID, makeNotification())
@@ -203,8 +204,10 @@ class OverlayService : Service() {
         }
         try {
             windowManager.addView(root, params)
+            prefs.edit().putBoolean("panel_visible", true).apply()
         } catch (_: Exception) {
             panel = null
+            prefs.edit().putBoolean("panel_visible", false).apply()
             showBubble()
         }
     }
@@ -274,12 +277,22 @@ class OverlayService : Service() {
             .split("\n").map { it.trim() }.filter { it.isNotEmpty() }
         val cards = prefs.getString("detected_cards", "").orEmpty()
             .split("\n").map { it.trim() }.filter { it.isNotEmpty() }
+        val autoEnabled = prefs.getBoolean("auto_pick_enabled", false)
+        val autoStatus = when {
+            !autoEnabled -> "AUTO PICK: vypnutý"
+            prefs.getBoolean("panel_visible", false) -> "AUTO PICK: sbal panel, aby nezakrýval hru"
+            !AutoPickAccessibilityService.isConnected() ->
+                "AUTO PICK: povol službu v Nastavení přístupnosti"
+            else -> "AUTO PICK: " + prefs.getString("auto_pick_status", "čekám na nabídku")
+        }
+
         if (cards.isEmpty()) {
-            return if (found.isEmpty()) {
+            val scanStatus = if (found.isEmpty()) {
                 "ROZPOZNÁNÍ: Zatím nebyly nalezeny žádné názvy jednotek."
             } else {
                 "ROZPOZNÁNÍ: Jednotky vidím, ale text nabídkových karet zatím ne."
             }
+            return scanStatus + "\n" + autoStatus
         }
 
         val main = prefs.getString("main_pick", "").orEmpty()
@@ -287,7 +300,7 @@ class OverlayService : Service() {
         val recommendation = DraftPicker.recommend(cards, main, left)
         val recommendationText = recommendation?.let { "DOPORUČENÍ: $it" }
             ?: "DOPORUČENÍ: MAIN ani LEFT PICK jsem v kartách nenašel."
-        return recommendationText + "\nKARTY: " + cards.joinToString(" · ")
+        return recommendationText + "\n" + autoStatus + "\nKARTY: " + cards.joinToString(" · ")
     }
 
     private fun pickButton(title: String, value: String, action: () -> Unit) =
@@ -337,6 +350,7 @@ class OverlayService : Service() {
             try { windowManager.removeView(it) } catch (_: Exception) { }
         }
         panel = null
+        prefs.edit().putBoolean("panel_visible", false).apply()
     }
 
     private fun removeBubble() {
