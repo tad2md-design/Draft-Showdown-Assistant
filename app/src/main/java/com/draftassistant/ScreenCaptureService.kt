@@ -110,7 +110,7 @@ class ScreenCaptureService : Service() {
                     }
                     // Keep OCR text grouped by block/line to recognize draft card labels.
                     val cardTexts = result.textBlocks.flatMap { block ->
-                        listOf(block.text.replace("\\n", " ")) + block.lines.map { it.text }
+                        listOf(block.text.replace("\n", " ")) + block.lines.map { it.text }
                     }.map { it.replace(Regex("\\s+"), " ").trim() }
                         .filter { line ->
                             line.isNotBlank() && UnitRoster.all.any { unit ->
@@ -119,8 +119,8 @@ class ScreenCaptureService : Service() {
                             }
                         }.distinct()
                     getSharedPreferences("draft_assistant", Context.MODE_PRIVATE).edit()
-                        .putString("detected_units", found.joinToString("\\n"))
-                        .putString("detected_cards", cardTexts.joinToString("\\n"))
+                        .putString("detected_units", found.joinToString("\n"))
+                        .putString("detected_cards", cardTexts.joinToString("\n"))
                         .putLong("detected_at", System.currentTimeMillis())
                         .apply()                .apply()
                     sendBroadcast(Intent(ACTION_SCAN_UPDATE).setPackage(packageName))
